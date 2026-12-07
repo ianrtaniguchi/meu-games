@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   "use strict";
 
   const questions = window.WYR_QUESTIONS;
@@ -41,43 +41,43 @@
   };
   const text = {
     pt: {
-      title: "Você prefere?",
-      header: "Escolhas impossíveis, só que divertidas",
-      back: "← Voltar ao menu",
+      title: "VocÃª prefere?",
+      header: "Escolhas impossÃ­veis, sÃ³ que divertidas",
+      back: "â† Voltar ao menu",
       question: "Pergunta",
       of: "de",
-      questionPrompt: "Qual você escolheria?",
+      questionPrompt: "Qual vocÃª escolheria?",
       results: "Resultados dos votos",
       chosen: "Sua escolha",
-      next: "Próxima pergunta",
-      instructions: "Teclado: 1 ou A para escolher a opção A · 2 ou B para escolher B · Enter para próxima pergunta",
+      next: "PrÃ³xima pergunta",
+      instructions: "Teclado: 1 ou A para escolher a opÃ§Ã£o A Â· 2 ou B para escolher B Â· Enter para prÃ³xima pergunta",
       switchLanguage: "Switch to English",
-      modeTitle: "Como você quer jogar?",
+      modeTitle: "Como vocÃª quer jogar?",
       solo: "Jogar sozinho",
       room: "Jogar em sala",
-      roomInstructions: "Teclado: 1 ou A para votar A · 2 ou B para votar B. O anfitrião avança após revelar.",
+      roomInstructions: "Teclado: 1 ou A para votar A Â· 2 ou B para votar B. O anfitriÃ£o avanÃ§a apÃ³s revelar.",
       votes: "Votos",
       optionA: "A",
       optionB: "B",
-      noVotes: "ninguém",
-      roomError: "Não foi possível atualizar a sala."
+      noVotes: "ninguÃ©m",
+      roomError: "NÃ£o foi possÃ­vel atualizar a sala."
     },
     en: {
       title: "Would you rather?",
       header: "Impossible choices, just for fun",
-      back: "← Back to menu",
+      back: "â† Back to menu",
       question: "Question",
       of: "of",
       questionPrompt: "Which would you choose?",
       results: "Vote results",
       chosen: "Your pick",
       next: "Next question",
-      instructions: "Keyboard: 1 or A to pick option A · 2 or B to pick B · Enter for the next question",
-      switchLanguage: "Mudar para português",
+      instructions: "Keyboard: 1 or A to pick option A Â· 2 or B to pick B Â· Enter for the next question",
+      switchLanguage: "Mudar para portuguÃªs",
       modeTitle: "How do you want to play?",
       solo: "Play solo",
       room: "Play in a room",
-      roomInstructions: "Keyboard: 1 or A to vote A · 2 or B to vote B. The host advances after revealing.",
+      roomInstructions: "Keyboard: 1 or A to vote A Â· 2 or B to vote B. The host advances after revealing.",
       votes: "Votes",
       optionA: "A",
       optionB: "B",
@@ -180,8 +180,8 @@
       .filter(([, vote]) => vote === "b")
       .map(([uid]) => players[uid]?.name || uid);
     elements.roomVoters.textContent =
-      `${text[language].votes} (${entries.length}): ${text[language].optionA} — ${namesA.join(", ") || text[language].noVotes} · ` +
-      `${text[language].optionB} — ${namesB.join(", ") || text[language].noVotes}`;
+      `${text[language].votes} (${entries.length}): ${text[language].optionA} â€” ${namesA.join(", ") || text[language].noVotes} Â· ` +
+      `${text[language].optionB} â€” ${namesB.join(", ") || text[language].noVotes}`;
     elements.roomVoters.hidden = false;
     return { percentA, percentB, options, question };
   }
@@ -320,7 +320,7 @@
     elements.panel.hidden = true;
     try {
       if (!roomController) {
-        const { mountRoomUI } = await import("./room-ui.js");
+        const { mountRoomUI } = await import("../../js/room-ui.js");
         roomApi = await import("../../js/rooms.js");
         roomController = mountRoomUI(elements.roomLobby, {
           gameId: "wyr",
@@ -363,7 +363,7 @@
     const question = currentQuestion();
     const options = currentOptions();
     const index = currentQuestionIndex();
-    document.title = `${copy.title} — Taniguchi Games`;
+    document.title = `${copy.title} â€” Taniguchi Games`;
     elements.title.textContent = copy.title;
     elements.headerNote.textContent = copy.header;
     elements.back.textContent = copy.back;
