@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#101116">
+  <meta name="description" content="Jogue Pong com duas pessoas no teclado ou na tela sensível ao toque.">
+  <title>Pong — Taniguchi Games</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <script src="game.js" defer></script>
+</head>
+<body class="game-page">
+  <header class="site-header">
+    <a class="brand" href="../../index.html" aria-label="Taniguchi Games, página inicial">
+      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span>Taniguchi <strong>Games</strong></span>
+    </a>
+    <span class="header-note">Duelo clássico para dois</span>
+  </header>
+
+  <main class="game-main">
+    <div class="game-topbar">
+      <a class="back-link" href="../../index.html">← Voltar ao menu</a>
+      <h1 class="game-heading">Pong</h1>
+    </div>
+    <div class="pong-wrap">
+      <canvas id="pong-canvas" width="800" height="500" aria-label="Jogo Pong para dois jogadores" aria-describedby="pong-controls">
+        Seu navegador não oferece suporte ao canvas.
+      </canvas>
+    </div>
+    <section class="controls" id="pong-controls" aria-label="Instruções de controles">
+      <div class="control-item">
+        <strong>Jogador 1 · raquete esquerda</strong>
+        <span>Teclado: W / S · Toque: arraste na metade esquerda</span>
+      </div>
+      <div class="control-item">
+        <strong>Jogador 2 · raquete direita</strong>
+        <span>Teclado: ↑ / ↓ · Toque: arraste na metade direita</span>
+      </div>
+    </section>
+    <p class="game-hint">P ou Espaço: pausar · Enter ou toque: jogar novamente após o fim</p>
+  </main>
+</body>
+</html>
