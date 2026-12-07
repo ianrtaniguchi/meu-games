@@ -7,7 +7,7 @@ import {
   runTransaction,
   set,
   update
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+} from "firebase/database";
 import { auth, db, requireUser } from "./firebase.js";
 
 const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

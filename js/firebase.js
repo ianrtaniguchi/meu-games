@@ -1,10 +1,10 @@
-import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getApps, initializeApp } from "firebase/app";
 import {
   getAuth,
   onAuthStateChanged,
   signInAnonymously
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+} from "firebase/auth";
+import { getDatabase } from "firebase/database";
 import { firebaseConfig } from "./firebase-config.js";
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
