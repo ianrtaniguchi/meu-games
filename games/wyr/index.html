@@ -11,7 +11,7 @@
   <script src="questions.js" defer></script>
   <script src="game.js" defer></script>
 </head>
-<body class="game-page">
+<body class="game-page wyr-page">
   <header class="site-header">
     <a class="brand" href="../../index.html" aria-label="Taniguchi Games, página inicial">
       <span class="brand-mark" aria-hidden="true">TG</span>
@@ -24,43 +24,48 @@
     <div class="game-topbar wyr-topbar">
       <a class="back-link" id="back-link" href="../../index.html">← Voltar ao menu</a>
       <h1 class="game-heading" id="page-title">Você prefere?</h1>
-      <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch to English">PT | EN</button>
+      <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch to English" data-current="pt">
+        <span data-language="pt" class="active">PT</span>
+        <span class="language-divider" aria-hidden="true">|</span>
+        <span data-language="en">EN</span>
+      </button>
     </div>
     <section class="wyr-panel" aria-labelledby="question">
       <p class="wyr-question-meta" id="question-count" aria-live="polite"></p>
-      <h2 class="wyr-question" id="question" tabindex="-1"></h2>
-      <div class="wyr-options">
-        <button class="wyr-option" id="option-a" type="button" aria-pressed="false">
-          <span class="wyr-option-label">A</span>
-          <span class="wyr-option-text" id="option-a-text"></span>
-          <span class="wyr-choice-mark" id="option-a-mark" hidden></span>
-        </button>
-        <button class="wyr-option" id="option-b" type="button" aria-pressed="false">
-          <span class="wyr-option-label">B</span>
-          <span class="wyr-option-text" id="option-b-text"></span>
-          <span class="wyr-choice-mark" id="option-b-mark" hidden></span>
-        </button>
+      <div class="wyr-question-progress" aria-hidden="true">
+        <span id="question-progress"></span>
       </div>
-      <section class="wyr-results" id="results" aria-label="Vote results" aria-live="polite" hidden>
-        <div class="wyr-result-row">
-          <div class="wyr-result-heading">
-            <span id="result-a-label"></span><strong id="result-a-percent"></strong>
+      <h2 class="wyr-question" id="question" tabindex="-1"></h2>
+      <div class="wyr-options" id="results" aria-label="Vote results" aria-live="polite">
+        <article class="wyr-option-card wyr-option-card-a" id="option-a-card">
+          <button class="wyr-option" id="option-a" type="button" aria-pressed="false">
+            <span class="wyr-option-label" aria-hidden="true">A</span>
+            <span class="wyr-option-text" id="option-a-text"></span>
+          </button>
+          <div class="wyr-card-feedback" id="result-a" hidden>
+            <span class="wyr-choice-mark" id="option-a-mark" hidden></span>
+            <div class="wyr-bar" id="result-a-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+              <div class="wyr-bar-fill" id="result-a-fill"></div>
+              <span class="wyr-bar-value" id="result-a-percent" aria-hidden="true"></span>
+            </div>
           </div>
-          <div class="wyr-bar" id="result-a-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-            <div class="wyr-bar-fill" id="result-a-fill"></div>
+        </article>
+        <article class="wyr-option-card wyr-option-card-b" id="option-b-card">
+          <button class="wyr-option" id="option-b" type="button" aria-pressed="false">
+            <span class="wyr-option-label" aria-hidden="true">B</span>
+            <span class="wyr-option-text" id="option-b-text"></span>
+          </button>
+          <div class="wyr-card-feedback" id="result-b" hidden>
+            <span class="wyr-choice-mark" id="option-b-mark" hidden></span>
+            <div class="wyr-bar" id="result-b-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+              <div class="wyr-bar-fill" id="result-b-fill"></div>
+              <span class="wyr-bar-value" id="result-b-percent" aria-hidden="true"></span>
+            </div>
           </div>
-        </div>
-        <div class="wyr-result-row">
-          <div class="wyr-result-heading">
-            <span id="result-b-label"></span><strong id="result-b-percent"></strong>
-          </div>
-          <div class="wyr-bar" id="result-b-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-            <div class="wyr-bar-fill" id="result-b-fill"></div>
-          </div>
-        </div>
-      </section>
-      <div class="wyr-next-row">
-        <button class="wyr-next" id="next-question" type="button" hidden></button>
+        </article>
+      </div>
+      <div class="wyr-next-row" id="next-row" hidden>
+        <button class="wyr-next" id="next-question" type="button"></button>
       </div>
       <p class="game-hint wyr-instructions" id="instructions"></p>
     </section>
