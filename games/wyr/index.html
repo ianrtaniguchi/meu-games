@@ -30,7 +30,50 @@
         <span data-language="en">EN</span>
       </button>
     </div>
-    <section class="wyr-panel" aria-labelledby="question">
+    <section class="wyr-mode-picker" id="mode-picker" aria-labelledby="mode-title">
+      <h2 id="mode-title">Como você quer jogar?</h2>
+      <div class="wyr-mode-actions">
+        <button class="wyr-mode-button" id="play-solo" type="button">Jogar sozinho</button>
+        <button class="wyr-mode-button wyr-mode-button-secondary" id="play-room" type="button">Jogar em sala</button>
+      </div>
+    </section>
+    <section class="room-lobby" id="room-lobby" aria-labelledby="room-title" hidden>
+      <h2 id="room-title">Jogar em sala</h2>
+      <div class="room-forms" id="room-forms">
+        <label class="room-field">
+          <span id="room-name-label">Seu nome</span>
+          <input id="room-player-name" type="text" minlength="1" maxlength="16" autocomplete="nickname" placeholder="1 a 16 caracteres">
+        </label>
+        <div class="room-actions">
+          <button class="room-button room-button-primary" id="room-create" type="button">Criar sala</button>
+        </div>
+        <label class="room-field">
+          <span id="room-code-label">Código da sala</span>
+          <input id="room-code-input" type="text" minlength="4" maxlength="4" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Ex.: A2BC">
+        </label>
+        <div class="room-actions">
+          <button class="room-button room-button-secondary" id="room-join" type="button">Entrar com código</button>
+        </div>
+      </div>
+      <p class="room-message" id="room-message" role="status" aria-live="polite"></p>
+      <div class="room-details" id="room-details" hidden>
+        <div class="room-code-row">
+          <div>
+            <p class="room-code-caption" id="room-code-caption">Código da sala</p>
+            <p class="room-code-value" id="room-code"></p>
+          </div>
+          <button class="room-button room-button-secondary" id="room-copy" type="button">Copiar</button>
+        </div>
+        <h3 id="room-players-title">Jogadores</h3>
+        <ul class="room-player-list" id="room-players"></ul>
+        <div class="room-controls">
+          <button class="room-button room-button-primary" id="room-start" type="button" hidden>Iniciar</button>
+          <button class="room-button room-button-primary" id="room-reveal" type="button" hidden>Revelar</button>
+          <button class="room-button room-button-secondary" id="room-leave" type="button" hidden>Sair</button>
+        </div>
+      </div>
+    </section>
+    <section class="wyr-panel" id="wyr-panel" aria-labelledby="question" hidden>
       <p class="wyr-question-meta" id="question-count" aria-live="polite"></p>
       <div class="wyr-question-progress" aria-hidden="true">
         <span id="question-progress"></span>
@@ -67,6 +110,7 @@
       <div class="wyr-next-row" id="next-row" hidden>
         <button class="wyr-next" id="next-question" type="button"></button>
       </div>
+      <p class="wyr-room-voters" id="room-voters" hidden></p>
       <p class="game-hint wyr-instructions" id="instructions"></p>
     </section>
   </main>
