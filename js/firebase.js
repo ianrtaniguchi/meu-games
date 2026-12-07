@@ -28,12 +28,13 @@ onAuthStateChanged(auth, (user) => {
   }
   if (signInStarted) return;
   signInStarted = true;
-  signInAnonymously(auth).then(
-    (credential) => resolveAuthReady(credential.user),
-    rejectAuthReady
-  );
+  signInAnonymously(auth).catch(rejectAuthReady);
 });
 
-export function requireUser() {
-  return auth.currentUser ? Promise.resolve(auth.currentUser) : authReady;
+export async function requireUser() {
+  const user = auth.currentUser || await authReady;
+  if (!user?.uid || auth.currentUser?.uid !== user.uid) {
+    throw new Error("N\u00e3o foi poss\u00edvel autenticar sua sess\u00e3o.");
+  }
+  return user;
 }

@@ -12,22 +12,22 @@
     "roomDirectory": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && root.child('rooms').child($code).child('host').val() === auth.uid) || (data.exists() && (root.child('rooms').child($code).child('host').val() === auth.uid || (newData.val() === null && root.child('rooms').child($code).child('players').numChildren() === 1 && root.child('rooms').child($code).child('players').child(auth.uid).exists()))))",
+        ".write": "auth != null && ((!data.exists() && root.child('rooms').child($code).child('host').val() === auth.uid) || (data.exists() && (root.child('rooms').child($code).child('host').val() === auth.uid || (newData.val() === null && ((root.child('rooms').child($code).child('playerCount').val() === 1 && root.child('rooms').child($code).child('players').child(auth.uid).exists()) || (root.child('rooms').child($code).child('playerCount').val() === 0 && !root.child('rooms').child($code).child('players').hasChildren()))))))",
         ".validate": "newData.hasChildren(['status', 'createdAt', 'maxPlayers']) && newData.child('status').val().matches(/^(lobby|playing|finished)$/) && newData.child('createdAt').isNumber() && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 16"
       }
     },
     "rooms": {
       "$code": {
         ".read": "auth != null && !data.exists()",
-        ".write": "auth != null && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('players').child(auth.uid).exists()) || (newData.val() === null && ((data.child('host').val() === auth.uid && data.child('players').numChildren() <= 1) || (data.child('players').numChildren() === 1 && data.child('players').child(auth.uid).exists()))))",
-        ".validate": "newData.hasChildren(['game', 'host', 'status', 'createdAt', 'maxPlayers', 'players']) && newData.child('game').isString() && newData.child('host').isString() && newData.child('status').val().matches(/^(lobby|playing|finished)$/) && newData.child('createdAt').isNumber() && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 16",
+        ".write": "auth != null && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('players').child(auth.uid).exists() && newData.child('playerCount').val() === 1) || (newData.val() === null && ((data.child('playerCount').val() === 1 && data.child('players').child(auth.uid).exists()) || (data.child('playerCount').val() === 0 && !data.child('players').hasChildren()))))",
+        ".validate": "newData.hasChildren(['game', 'host', 'status', 'createdAt', 'maxPlayers', 'players', 'playerCount']) && newData.child('game').isString() && newData.child('host').isString() && newData.child('status').val().matches(/^(lobby|playing|finished)$/) && newData.child('createdAt').isNumber() && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 16 && newData.child('playerCount').isNumber() && newData.child('playerCount').val() >= 0 && newData.child('playerCount').val() <= newData.child('maxPlayers').val()",
         "game": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()"
         },
         "host": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
           ".write": "auth != null && ((data.val() === auth.uid && root.child('rooms').child($code).child('players').child(newData.val()).exists()) || (newData.val() === auth.uid && data.val() !== auth.uid && (!root.child('rooms').child($code).child('players').child(data.val()).exists() || root.child('rooms').child($code).child('players').child(data.val()).child('online').val() === false) && root.child('rooms').child($code).child('players').child(auth.uid).child('online').val() === true))",
-          ".validate": "newData.isString() && root.child('rooms').child($code).child('players').child(newData.val()).exists()"
+          ".validate": "newData.isString() && newData.parent().child('players').child(newData.val()).exists()"
         },
         "status": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
@@ -43,9 +43,14 @@
         "players": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && (data.exists() || (root.child('rooms').child($code).child('status').val() === 'lobby' && root.child('rooms').child($code).child('createdAt').val() > now - 7200000 && root.child('rooms').child($code).child('players').numChildren() < root.child('rooms').child($code).child('maxPlayers').val()))",
+            ".write": "auth != null && auth.uid === $uid && (data.exists() || (root.child('rooms').child($code).child('status').val() === 'lobby' && root.child('rooms').child($code).child('createdAt').val() > now - 7200000 && root.child('rooms').child($code).child('playerCount').val() < root.child('rooms').child($code).child('maxPlayers').val()))",
             ".validate": "newData.hasChildren(['name', 'joinedAt', 'online']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 16 && newData.child('joinedAt').isNumber() && newData.child('online').isBoolean()"
           }
+        },
+        "playerCount": {
+          ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists() && data.isNumber() && newData.isNumber() && ((newData.val() === data.val() + 1 && data.val() < root.child('rooms').child($code).child('maxPlayers').val() && root.child('rooms').child($code).child('status').val() === 'lobby') || (newData.val() === data.val() - 1 && data.val() > 0))",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('maxPlayers').val()"
         },
         "state": {
           "$field": {
