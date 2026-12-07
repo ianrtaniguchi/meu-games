@@ -1,0 +1,530 @@
+:root {
+  color-scheme: dark;
+  --background: #101116;
+  --surface: #191a22;
+  --surface-hover: #20212b;
+  --border: #2a2b36;
+  --text: #f5f4fb;
+  --muted: #9c9baa;
+  --purple: #a78bfa;
+  --green: #6ee7b7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(91 61 153 / 13%), transparent 42rem),
+    var(--background);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: 4px;
+}
+
+.site-header {
+  min-height: 76px;
+  padding: 0 max(24px, calc((100% - 1180px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgb(255 255 255 / 7%);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 1.08rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+
+.brand strong {
+  color: var(--purple);
+}
+
+.brand-mark {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border-radius: 10px;
+  color: #14111e;
+  background: linear-gradient(145deg, #c4b5fd, #8b5cf6);
+  font-size: 0.77rem;
+  font-weight: 900;
+}
+
+.header-note,
+.site-footer {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.home-main {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.intro {
+  padding: 76px 0 57px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 15px;
+  color: var(--green);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+.intro h1 {
+  margin-bottom: 14px;
+  font-size: clamp(2.35rem, 6vw, 4.1rem);
+  line-height: 1.07;
+  letter-spacing: -0.065em;
+}
+
+.intro h1 span {
+  color: var(--purple);
+}
+
+.intro-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.games-section {
+  padding-bottom: 68px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+}
+
+.game-count {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.game-card {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.game-card-playable {
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.game-card-playable:hover {
+  transform: translateY(-3px);
+  border-color: #6f5bb2;
+  background: var(--surface-hover);
+}
+
+.game-card-disabled {
+  color: #d3d1dc;
+}
+
+.game-art {
+  position: relative;
+  min-height: 126px;
+  display: flex;
+  flex: 0 0 126px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-weight: 800;
+}
+
+.pong-art {
+  gap: 38px;
+  background: linear-gradient(140deg, #282047, #1d263c);
+}
+
+.pong-paddle {
+  width: 7px;
+  height: 43px;
+  border-radius: 5px;
+  background: #d8ccff;
+  box-shadow: 0 0 16px rgb(196 181 253 / 55%);
+}
+
+.pong-paddle-right {
+  background: var(--green);
+  box-shadow: 0 0 16px rgb(110 231 183 / 45%);
+}
+
+.pong-ball {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 18px white;
+}
+
+.snake-art {
+  gap: 5px;
+  color: #76e2a2;
+  background: linear-gradient(140deg, #15332d, #1c2829);
+  font-size: 1.8rem;
+}
+
+.flappy-art {
+  gap: 35px;
+  color: #ffce70;
+  background: linear-gradient(140deg, #41314c, #242f48);
+  font-size: 2rem;
+}
+
+.memory-art {
+  gap: 7px;
+  color: #ffadcb;
+  background: linear-gradient(140deg, #482b4a, #292a47);
+}
+
+.memory-art span,
+.tiles-art span,
+.tic-art span {
+  width: 34px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 1.25rem;
+}
+
+.tiles-art {
+  gap: 5px;
+  color: #ffd18a;
+  background: linear-gradient(140deg, #493522, #372949);
+}
+
+.tiles-art span {
+  width: 32px;
+  height: 32px;
+}
+
+.tic-art {
+  gap: 6px;
+  color: #a9a0ff;
+  background: linear-gradient(140deg, #27264d, #273744);
+}
+
+.pac-art {
+  gap: 24px;
+  color: #ffe66d;
+  background: linear-gradient(140deg, #282854, #1b2942);
+  font-size: 2rem;
+}
+
+.pac-art span + span {
+  color: #b7c7f5;
+  font-size: 1.3rem;
+}
+
+.cookie-art {
+  gap: 15px;
+  color: #f0b879;
+  background: linear-gradient(140deg, #493323, #3e2940);
+  font-size: 2rem;
+}
+
+.quiz-art {
+  color: #ffabce;
+  background: linear-gradient(140deg, #482949, #2d2b4a);
+  font-size: 3rem;
+}
+
+.evade-art {
+  gap: 22px;
+  color: #94dbfa;
+  background: linear-gradient(140deg, #1e3b4b, #292747);
+  font-size: 2rem;
+}
+
+.tower-art {
+  gap: 20px;
+  color: #c6a9ff;
+  background: linear-gradient(140deg, #392d51, #243445);
+  font-size: 2rem;
+}
+
+.card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 15px 16px;
+}
+
+.card-title {
+  margin-bottom: 3px;
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.card-description {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.card-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 15px;
+  color: var(--purple);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 7px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: rgb(16 17 22 / 78%);
+  font-size: 0.57rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.status-live {
+  color: var(--green);
+}
+
+.status-soon {
+  color: #d2cedd;
+}
+
+.site-footer {
+  min-height: 66px;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+
+.game-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.game-main {
+  width: min(900px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 26px 0 40px;
+  flex: 1;
+}
+
+.game-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 19px;
+}
+
+.back-link {
+  color: #c9c6d3;
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: white;
+}
+
+.game-heading {
+  margin: 0;
+  font-size: 1.2rem;
+  letter-spacing: -0.03em;
+}
+
+.pong-wrap {
+  overflow: hidden;
+  border: 1px solid #393641;
+  border-radius: 13px;
+  background: #090a0f;
+  box-shadow: 0 20px 70px rgb(0 0 0 / 30%);
+}
+
+#pong-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  touch-action: none;
+  user-select: none;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 17px;
+}
+
+.control-item {
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.control-item strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #e6deff;
+  font-size: 0.82rem;
+}
+
+.control-item span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.game-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (max-width: 980px) {
+  .games-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .games-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .intro {
+    padding: 60px 0 45px;
+  }
+
+  .game-art {
+    min-height: 110px;
+    flex-basis: 110px;
+  }
+}
+
+@media (max-width: 440px) {
+  .site-header {
+    min-height: 66px;
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+
+  .header-note {
+    font-size: 0.7rem;
+  }
+
+  .home-main {
+    width: calc(100% - 30px);
+  }
+
+  .games-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-card {
+    display: grid;
+    grid-template-columns: 105px minmax(0, 1fr);
+    min-height: 108px;
+  }
+
+  .game-art {
+    min-height: 108px;
+    height: 100%;
+    flex-basis: auto;
+  }
+
+  .pong-art {
+    gap: 14px;
+  }
+
+  .card-content {
+    padding: 13px 12px;
+  }
+
+  .card-action {
+    padding-top: 8px;
+  }
+
+  .status {
+    top: 8px;
+    right: 8px;
+    font-size: 0.5rem;
+  }
+
+  .site-footer {
+    gap: 8px;
+    font-size: 0.7rem;
+  }
+
+  .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
