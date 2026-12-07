@@ -6,17 +6,23 @@ Repositório: [github.com/ianrtaniguchi/meu-games](https://github.com/ianrtanigu
 
 ## Jogos
 
-- **Pong** — jogável.
-- Snake — em breve.
-- Flappy Bird — em breve.
-- Jogo da Memória — em breve.
-- 2048 — em breve.
-- Jogo da Velha — em breve.
-- Pac-Man — em breve.
-- Cookie Clicker — em breve.
-- Quiz — em breve.
-- Evade — em breve.
-- Tower Defense — em breve.
+### Jogáveis
+
+- **Pong** — duas pessoas jogam no teclado ou na tela: jogador 1 usa W/S e jogador 2 usa ↑/↓; no celular, arraste em cada metade da tela. P ou Espaço pausa; Enter ou toque reinicia após o fim.
+- **Snake** — setas ou WASD; no celular, deslize para mudar de direção. P ou Espaço pausa; Enter ou toque reinicia após o fim.
+- **Flappy Bird** — Espaço, ↑ ou W; toque na tela para voar. P pausa; Enter ou toque reinicia após o fim.
+- **Would You Rather (Você prefere?)** — clique/toque em uma opção ou use 1/A para A e 2/B para B; Enter avança para a próxima pergunta. Alterne entre português e inglês no botão PT | EN.
+
+### Em breve
+
+- Jogo da Memória
+- 2048
+- Jogo da Velha
+- Pac-Man
+- Cookie Clicker
+- Quiz
+- Evade
+- Tower Defense
 
 ## Como rodar localmente
 

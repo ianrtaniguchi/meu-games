@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <meta name="description" content="Escolha entre duas opções divertidas no Would You Rather.">
+  <title>Would You Rather — Taniguchi Games</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <script src="../../js/common.js" defer></script>
+  <script src="questions.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body class="game-page">
+  <header class="site-header">
+    <a class="brand" href="../../index.html" aria-label="Taniguchi Games, página inicial">
+      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span>Taniguchi <strong>Games</strong></span>
+    </a>
+    <span class="header-note" id="header-note">Escolhas impossíveis, só que divertidas</span>
+  </header>
+
+  <main class="game-main wyr-main">
+    <div class="game-topbar wyr-topbar">
+      <a class="back-link" id="back-link" href="../../index.html">← Voltar ao menu</a>
+      <h1 class="game-heading" id="page-title">Você prefere?</h1>
+      <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch to English">PT | EN</button>
+    </div>
+    <section class="wyr-panel" aria-labelledby="question">
+      <p class="wyr-question-meta" id="question-count" aria-live="polite"></p>
+      <h2 class="wyr-question" id="question" tabindex="-1"></h2>
+      <div class="wyr-options">
+        <button class="wyr-option" id="option-a" type="button" aria-pressed="false">
+          <span class="wyr-option-label">A</span>
+          <span class="wyr-option-text" id="option-a-text"></span>
+          <span class="wyr-choice-mark" id="option-a-mark" hidden></span>
+        </button>
+        <button class="wyr-option" id="option-b" type="button" aria-pressed="false">
+          <span class="wyr-option-label">B</span>
+          <span class="wyr-option-text" id="option-b-text"></span>
+          <span class="wyr-choice-mark" id="option-b-mark" hidden></span>
+        </button>
+      </div>
+      <section class="wyr-results" id="results" aria-label="Vote results" aria-live="polite" hidden>
+        <div class="wyr-result-row">
+          <div class="wyr-result-heading">
+            <span id="result-a-label"></span><strong id="result-a-percent"></strong>
+          </div>
+          <div class="wyr-bar" id="result-a-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="wyr-bar-fill" id="result-a-fill"></div>
+          </div>
+        </div>
+        <div class="wyr-result-row">
+          <div class="wyr-result-heading">
+            <span id="result-b-label"></span><strong id="result-b-percent"></strong>
+          </div>
+          <div class="wyr-bar" id="result-b-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="wyr-bar-fill" id="result-b-fill"></div>
+          </div>
+        </div>
+      </section>
+      <div class="wyr-next-row">
+        <button class="wyr-next" id="next-question" type="button" hidden></button>
+      </div>
+      <p class="game-hint wyr-instructions" id="instructions"></p>
+    </section>
+  </main>
+</body>
+</html>

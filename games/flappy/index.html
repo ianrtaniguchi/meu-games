@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#101116">
+  <meta name="description" content="Voe entre os canos no Flappy Bird de Taniguchi Games.">
+  <title>Flappy Bird — Taniguchi Games</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <script src="../../js/common.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body class="game-page">
+  <header class="site-header">
+    <a class="brand" href="../../index.html" aria-label="Taniguchi Games, página inicial">
+      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span>Taniguchi <strong>Games</strong></span>
+    </a>
+    <span class="header-note">Um toque de cada vez</span>
+  </header>
+
+  <main class="game-main">
+    <div class="game-topbar">
+      <a class="back-link" href="../../index.html">← Voltar ao menu</a>
+      <h1 class="game-heading">Flappy Bird</h1>
+    </div>
+    <div class="arcade-wrap">
+      <canvas class="arcade-canvas" id="flappy-canvas" width="800" height="500"
+        aria-label="Jogo Flappy Bird" aria-describedby="flappy-controls">
+        Seu navegador não oferece suporte ao canvas.
+      </canvas>
+    </div>
+    <section class="controls" id="flappy-controls" aria-label="Instruções de controles">
+      <div class="control-item">
+        <strong>Faça o pássaro voar</strong>
+        <span>Espaço, ↑ ou W · Toque na tela para dar impulso</span>
+      </div>
+      <div class="control-item">
+        <strong>Pontuação e pausa</strong>
+        <span>P: pausar · Passe pelos canos para marcar pontos</span>
+      </div>
+    </section>
+    <p class="game-hint">Enter ou toque: jogar novamente após o fim</p>
+  </main>
+</body>
+</html>

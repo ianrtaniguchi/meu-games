@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#101116">
+  <meta name="description" content="Jogue Snake e tente crescer sem bater nas paredes ou em si mesmo.">
+  <title>Snake — Taniguchi Games</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <script src="../../js/common.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body class="game-page">
+  <header class="site-header">
+    <a class="brand" href="../../index.html" aria-label="Taniguchi Games, página inicial">
+      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span>Taniguchi <strong>Games</strong></span>
+    </a>
+    <span class="header-note">Cresça. Não bata.</span>
+  </header>
+
+  <main class="game-main">
+    <div class="game-topbar">
+      <a class="back-link" href="../../index.html">← Voltar ao menu</a>
+      <h1 class="game-heading">Snake</h1>
+    </div>
+    <div class="arcade-wrap snake-wrap">
+      <canvas class="arcade-canvas" id="snake-canvas" width="600" height="600"
+        aria-label="Jogo Snake" aria-describedby="snake-controls">
+        Seu navegador não oferece suporte ao canvas.
+      </canvas>
+    </div>
+    <section class="controls" id="snake-controls" aria-label="Instruções de controles">
+      <div class="control-item">
+        <strong>Movimente a cobra</strong>
+        <span>Setas ou WASD · No celular, deslize na direção desejada</span>
+      </div>
+      <div class="control-item">
+        <strong>Pausa e recorde</strong>
+        <span>P ou Espaço: pausar · A comida deixa a cobra mais rápida</span>
+      </div>
+    </section>
+    <p class="game-hint">Enter ou toque: jogar novamente após o fim</p>
+  </main>
+</body>
+</html>
