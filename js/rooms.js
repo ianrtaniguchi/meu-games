@@ -204,15 +204,13 @@ export async function joinRoom(code, playerName) {
   }
 
   const playerRef = ref(db, `${roomPath(normalized)}/players/${uid}`);
+  const joinedAt = Date.now();
+  const player = { name, joinedAt, online: true };
   try {
     await requireCurrentUser(uid);
-    await onDisconnect(playerRef).update({ online: false });
+    await onDisconnect(playerRef).set({ name, joinedAt, online: false });
     await requireCurrentUser(uid);
-    await set(playerRef, {
-      name,
-      joinedAt: Date.now(),
-      online: true
-    });
+    await set(playerRef, player);
   } catch (error) {
     let cleanupError;
     try {
