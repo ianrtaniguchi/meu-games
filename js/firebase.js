@@ -12,29 +12,36 @@ const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
 
-let resolveAuthReady;
-let rejectAuthReady;
-let signInStarted = false;
+let authInitialization;
+let anonymousSignIn;
 
-export const authReady = new Promise((resolve, reject) => {
-  resolveAuthReady = resolve;
-  rejectAuthReady = reject;
-});
-
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    resolveAuthReady(user);
-    return;
+function waitForAuthInitialization() {
+  if (!authInitialization) {
+    authInitialization = new Promise((resolve, reject) => {
+      let unsubscribe = () => {};
+      unsubscribe = onAuthStateChanged(auth, () => {
+        unsubscribe();
+        resolve();
+      }, (error) => {
+        unsubscribe();
+        reject(error);
+      });
+    });
   }
-  if (signInStarted) return;
-  signInStarted = true;
-  signInAnonymously(auth).catch(rejectAuthReady);
-});
+  return authInitialization;
+}
 
-export async function requireUser() {
-  const user = auth.currentUser || await authReady;
-  if (!user?.uid || auth.currentUser?.uid !== user.uid) {
-    throw new Error("N\u00e3o foi poss\u00edvel autenticar sua sess\u00e3o.");
+export async function requireUid() {
+  await waitForAuthInitialization();
+  if (!auth.currentUser) {
+    if (!anonymousSignIn) {
+      anonymousSignIn = signInAnonymously(auth).finally(() => {
+        anonymousSignIn = null;
+      });
+    }
+    await anonymousSignIn;
   }
-  return user;
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Não foi possível autenticar sua sessão.");
+  return uid;
 }

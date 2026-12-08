@@ -8,7 +8,7 @@ import {
   set,
   update
 } from "firebase/database";
-import { auth, db, requireUser } from "./firebase.js";
+import { db, requireUid } from "./firebase.js";
 
 const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
@@ -62,16 +62,17 @@ function directoryPath(code) {
 }
 
 async function requireCurrentUser(expectedUid) {
-  const user = await requireUser();
-  if (expectedUid && user.uid !== expectedUid) {
+  const uid = await requireUid();
+  if (expectedUid && uid !== expectedUid) {
     throw new Error("A sess\u00e3o autenticada mudou.");
   }
-  return user;
+  return uid;
 }
 
 async function updatePlayerCount(code, direction, maximum) {
-  await requireCurrentUser();
+  const uid = await requireCurrentUser();
   const countRef = ref(db, `${roomPath(code)}/playerCount`);
+  await requireCurrentUser(uid);
   const transaction = await runTransaction(countRef, (currentCount) => {
     if (!Number.isInteger(currentCount)) return;
     if (direction > 0 && currentCount >= maximum) return;
@@ -92,21 +93,15 @@ async function setPresence(code, uid) {
   await update(playerRef, { online: true });
 }
 
-async function startWatchingPresence(code, uid) {
+async function rollbackNewPlayer(uid, playerRef) {
   await requireCurrentUser(uid);
-  try {
-    await setPresence(code, uid);
-  } catch (error) {
-    await requireCurrentUser(uid);
-    const playerRef = ref(db, `${roomPath(code)}/players/${uid}`);
-    await onDisconnect(playerRef).cancel();
-    activeRoomCode = null;
-    throw error;
-  }
+  await onDisconnect(playerRef).cancel();
+  await requireCurrentUser(uid);
+  await remove(playerRef);
 }
 
 export async function createRoom(gameId, playerName, options = {}) {
-  const user = await requireUser();
+  const uid = await requireUid();
   const name = validateName(playerName);
   const maximum = validateMaxPlayers(options.maxPlayers);
   const game = typeof gameId === "string" ? gameId.trim() : "";
@@ -119,16 +114,28 @@ export async function createRoom(gameId, playerName, options = {}) {
   for (let attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt += 1) {
     const candidate = createCode();
     const directoryRef = ref(db, directoryPath(candidate));
-    if ((await get(directoryRef)).exists()) continue;
+    await requireCurrentUser(uid);
+    const reservation = await runTransaction(directoryRef, (currentDirectory) => {
+      if (currentDirectory !== null) return;
+      return {
+        game,
+        host: uid,
+        status: "creating",
+        createdAt: joinedAt,
+        maxPlayers: maximum
+      };
+    }, { applyLocally: false });
+    if (!reservation.committed) continue;
+
     const roomRef = ref(db, roomPath(candidate));
     const newRoom = {
       game,
-      host: user.uid,
+      host: uid,
       status: "lobby",
       createdAt: joinedAt,
       maxPlayers: maximum,
       players: {
-        [user.uid]: { name, joinedAt, online: true }
+        [uid]: { name, joinedAt, online: false }
       },
       playerCount: 1,
       state: {
@@ -138,42 +145,33 @@ export async function createRoom(gameId, playerName, options = {}) {
       },
       private: {}
     };
-    let transaction;
+    let roomCreated = false;
     try {
-      await requireCurrentUser(user.uid);
-      transaction = await runTransaction(roomRef, (currentRoom) => {
-        if (currentRoom !== null) return;
-        return newRoom;
-      }, { applyLocally: false });
+      await requireCurrentUser(uid);
+      await set(roomRef, newRoom);
+      roomCreated = true;
+      await setPresence(candidate, uid);
+      await requireCurrentUser(uid);
+      await update(directoryRef, { status: "lobby" });
     } catch (error) {
-      if (error.code === "PERMISSION_DENIED" || error.code === "permission_denied") continue;
+      try {
+        await requireCurrentUser(uid);
+        await onDisconnect(ref(db, `${roomPath(candidate)}/players/${uid}`)).cancel();
+        if (roomCreated) {
+          await requireCurrentUser(uid);
+          await remove(roomRef);
+        }
+        await requireCurrentUser(uid);
+        await remove(directoryRef);
+      } catch (cleanupError) {
+        throw new Error(
+          `${error.message} (a limpeza da sala também falhou: ${cleanupError.message})`
+        );
+      }
       throw error;
     }
-    if (!transaction.committed) continue;
 
     activeRoomCode = candidate;
-    try {
-      await startWatchingPresence(candidate, user.uid);
-      await requireCurrentUser(user.uid);
-      await set(directoryRef, {
-        status: "lobby",
-        createdAt: joinedAt,
-        maxPlayers: maximum
-      });
-    } catch (error) {
-      await requireCurrentUser(user.uid);
-      await onDisconnect(ref(db, `${roomPath(candidate)}/players/${user.uid}`)).cancel();
-      if ((await get(directoryRef)).exists()) {
-        await update(ref(db), {
-          [roomPath(candidate)]: null,
-          [directoryPath(candidate)]: null
-        });
-      } else {
-        await remove(roomRef);
-      }
-      activeRoomCode = null;
-      throw error;
-    }
     return candidate;
   }
 
@@ -183,9 +181,9 @@ export async function createRoom(gameId, playerName, options = {}) {
 export async function joinRoom(code, playerName) {
   const normalized = validateCode(code);
   const name = validateName(playerName);
-  const user = await requireUser();
+  const uid = await requireUid();
   const directoryRef = ref(db, directoryPath(normalized));
-  await requireCurrentUser(user.uid);
+  await requireCurrentUser(uid);
   const directorySnapshot = await get(directoryRef);
   const directory = directorySnapshot.val();
   const isExpired = (room) =>
@@ -197,61 +195,47 @@ export async function joinRoom(code, playerName) {
   ) {
     throw new Error("Sala inexistente.");
   }
+  if (directory.status === "creating") {
+    throw new Error("A sala ainda está sendo criada. Tente novamente em instantes.");
+  }
   if (directory.status !== "lobby") {
     throw new Error("A sala já foi iniciada.");
   }
 
-  const playerRef = ref(db, `${roomPath(normalized)}/players/${user.uid}`);
-  let existingPlayer = null;
+  const playerRef = ref(db, `${roomPath(normalized)}/players/${uid}`);
+  await requireCurrentUser(uid);
+  const existingPlayer = (await get(playerRef)).exists();
   try {
-    await requireCurrentUser(user.uid);
-    existingPlayer = (await get(playerRef)).val();
-  } catch (error) {
-    if (error.code !== "PERMISSION_DENIED" && error.code !== "permission_denied") {
-      throw error;
-    }
-  }
-
-  try {
-    await requireCurrentUser(user.uid);
-    // The playerCount rule requires this player's record to exist first.
+    await requireCurrentUser(uid);
+    await onDisconnect(playerRef).update({ online: false });
+    await requireCurrentUser(uid);
     await set(playerRef, {
       name,
       joinedAt: Date.now(),
-      online: false
+      online: true
     });
   } catch (error) {
+    let cleanupError;
+    try {
+      await requireCurrentUser(uid);
+      await onDisconnect(playerRef).cancel();
+    } catch (failure) {
+      cleanupError = failure;
+    }
     if (error.code === "PERMISSION_DENIED" || error.code === "permission_denied") {
-      let latestDirectory;
-      try {
-        await requireCurrentUser(user.uid);
-        latestDirectory = (await get(directoryRef)).val();
-      } catch (stateError) {
-        console.error(
-          "Não foi possível verificar o estado da sala após a falha de entrada:",
-          stateError
-        );
-        throw error;
-      }
-      if (!latestDirectory || isExpired(latestDirectory)) {
-        throw new Error("Sala inexistente.");
-      }
-      if (latestDirectory.status !== "lobby") {
-        throw new Error("A sala já foi iniciada.");
-      }
+      const cleanupMessage = cleanupError
+        ? ` (a limpeza também falhou: ${cleanupError.message})`
+        : "";
+      throw new Error(
+        `O Firebase negou a entrada na sala (permission_denied). Ela pode estar cheia ou fechada; confira também as regras publicadas. Detalhe: ${error.message}${cleanupMessage}`
+      );
+    }
+    if (cleanupError) {
+      throw new Error(`${error.message} (a limpeza também falhou: ${cleanupError.message})`);
     }
     throw error;
   }
 
-  try {
-    await startWatchingPresence(normalized, user.uid);
-  } catch (error) {
-    if (!existingPlayer) {
-      await requireCurrentUser(user.uid);
-      await remove(playerRef);
-    }
-    throw error;
-  }
   if (!existingPlayer) {
     let countUpdated;
     try {
@@ -261,17 +245,27 @@ export async function joinRoom(code, playerName) {
         Number(directory.maxPlayers)
       );
     } catch (error) {
-      await requireCurrentUser(user.uid);
-      await onDisconnect(playerRef).cancel();
-      await requireCurrentUser(user.uid);
-      await remove(playerRef);
+      let cleanupError;
+      try {
+        await rollbackNewPlayer(uid, playerRef);
+      } catch (failure) {
+        cleanupError = failure;
+      }
+      if (cleanupError) {
+        throw new Error(
+          `${error.message} (a limpeza também falhou: ${cleanupError.message})`
+        );
+      }
       throw error;
     }
     if (!countUpdated.committed) {
-      await requireCurrentUser(user.uid);
-      await onDisconnect(playerRef).cancel();
-      await requireCurrentUser(user.uid);
-      await remove(playerRef);
+      try {
+        await rollbackNewPlayer(uid, playerRef);
+      } catch (cleanupError) {
+        throw new Error(
+          `Não foi possível reservar uma vaga (${countUpdated.count}); a limpeza também falhou: ${cleanupError.message}`
+        );
+      }
       if (countUpdated.count >= Number(directory.maxPlayers)) {
         throw new Error("A sala está cheia.");
       }
@@ -293,10 +287,10 @@ function oldestOnlinePlayer(players, excludedUid) {
 }
 
 async function electHostIfNeeded(code, room) {
-  const user = await requireCurrentUser();
+  const uid = await requireCurrentUser();
   if (!room || !room.host || room.players?.[room.host]?.online === true) return;
   const candidate = oldestOnlinePlayer(room.players, null);
-  if (!candidate || candidate[0] !== user.uid) return;
+  if (!candidate || candidate[0] !== uid) return;
 
   await runTransaction(ref(db, `${roomPath(code)}/host`), (currentHost) => {
     if (room.players?.[currentHost]?.online === true) return;
@@ -305,7 +299,7 @@ async function electHostIfNeeded(code, room) {
   }, { applyLocally: false });
 }
 
-export function onRoomChange(callback, onError) {
+export async function onRoomChange(callback, onError) {
   if (!activeRoomCode) throw new Error("Você não está em uma sala.");
   if (typeof callback !== "function") {
     throw new TypeError("O callback da sala deve ser uma função.");
@@ -315,10 +309,7 @@ export function onRoomChange(callback, onError) {
   }
 
   const code = activeRoomCode;
-  const user = auth.currentUser;
-  if (!user?.uid) {
-    throw new Error("N\u00e3o foi poss\u00edvel autenticar sua sess\u00e3o.");
-  }
+  const uid = await requireUid();
   const reportError = onError || ((error) => console.error("Erro ao atualizar a sala:", error));
   const room = {};
   const loaded = new Set();
@@ -347,7 +338,7 @@ export function onRoomChange(callback, onError) {
       (room.state.revealed === true && !allVotesLoaded)
     ) return;
     latestRoom = room;
-    callback({ ...room, state: { ...room.state } }, user.uid);
+    callback({ ...room, state: { ...room.state } }, uid);
     electHostIfNeeded(code, room).catch(reportError);
   }
 
@@ -378,7 +369,7 @@ export function onRoomChange(callback, onError) {
             if (unsubscribeAllVotes) unsubscribeAllVotes();
             unsubscribeAllVotes = null;
             allVotesLoaded = false;
-            room.state.votes = ownVote === undefined ? {} : { [user.uid]: ownVote };
+            room.state.votes = ownVote === undefined ? {} : { [uid]: ownVote };
           }
         }
       } else {
@@ -390,12 +381,12 @@ export function onRoomChange(callback, onError) {
     reportError
   ));
   const unsubscribeOwnVote = onValue(
-    ref(db, `${roomPath(code)}/state/votes/${user.uid}`),
+    ref(db, `${roomPath(code)}/state/votes/${uid}`),
     (snapshot) => {
       ownVote = snapshot.val() || undefined;
       ownVoteLoaded = true;
       if (room.state.revealed !== true) {
-        room.state.votes = ownVote === undefined ? {} : { [user.uid]: ownVote };
+        room.state.votes = ownVote === undefined ? {} : { [uid]: ownVote };
       }
       publishRoom();
     },
@@ -416,97 +407,89 @@ function requireActiveRoom() {
 
 export async function setRoomState(patch) {
   const code = requireActiveRoom();
-  const user = await requireUser();
-  if (latestRoom?.host !== user.uid) {
+  const uid = await requireUid();
+  if (latestRoom?.host !== uid) {
     throw new Error("Apenas o anfitrião pode alterar o estado da sala.");
   }
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
     throw new TypeError("O estado da sala deve ser um objeto.");
   }
+  await requireCurrentUser(uid);
   await update(ref(db, `${roomPath(code)}/state`), patch);
 }
 
 export async function submitVote(option) {
   const code = requireActiveRoom();
-  const user = await requireUser();
+  const uid = await requireUid();
   if (option !== "a" && option !== "b") {
     throw new Error("Escolha a opção A ou B.");
   }
   if (latestRoom?.status !== "playing") {
     throw new Error("A partida ainda não começou.");
   }
+  await requireCurrentUser(uid);
   await update(ref(db), {
-    [`${roomPath(code)}/state/votes/${user.uid}`]: option,
-    [`${roomPath(code)}/state/voted/${user.uid}`]: true
+    [`${roomPath(code)}/state/votes/${uid}`]: option,
+    [`${roomPath(code)}/state/voted/${uid}`]: true
   });
 }
 
 export async function startGame() {
   const code = requireActiveRoom();
-  const user = await requireUser();
-  if (latestRoom?.host !== user.uid) {
+  const uid = await requireUid();
+  if (latestRoom?.host !== uid) {
     throw new Error("Apenas o anfitrião pode iniciar a partida.");
   }
 
   const statusRef = ref(db, `${roomPath(code)}/status`);
+  await requireCurrentUser(uid);
   const statusSnapshot = await get(statusRef);
   if (statusSnapshot.val() !== "lobby") {
     throw new Error("A sala já foi iniciada.");
   }
-  try {
-    await requireCurrentUser(user.uid);
-    await update(ref(db), {
-      [`${roomPath(code)}/status`]: "playing",
-      [`${directoryPath(code)}/status`]: "playing"
-    });
-  } catch (error) {
-    if ((await get(statusRef)).val() === "playing") return;
-    throw error;
-  }
+  await requireCurrentUser(uid);
+  await update(ref(db), {
+    [`${roomPath(code)}/status`]: "playing",
+    [`${directoryPath(code)}/status`]: "playing"
+  });
 }
 
 export async function leaveRoom() {
   const code = activeRoomCode;
   if (!code) return;
-  const user = await requireUser();
-  const playerRef = ref(db, `${roomPath(code)}/players/${user.uid}`);
+  const uid = await requireUid();
+  const playerRef = ref(db, `${roomPath(code)}/players/${uid}`);
+  await requireCurrentUser(uid);
   const playersSnapshot = await get(ref(db, `${roomPath(code)}/players`));
   const players = playersSnapshot.val() || {};
   const playerIds = Object.keys(players);
-  const isSolePlayer = playerIds.length === 1 && playerIds[0] === user.uid;
+  const isSolePlayer = playerIds.length === 1 && playerIds[0] === uid;
 
-  await requireCurrentUser(user.uid);
+  await requireCurrentUser(uid);
   await onDisconnect(playerRef).cancel();
   if (isSolePlayer) {
-    await requireCurrentUser(user.uid);
+    await requireCurrentUser(uid);
     await update(ref(db), {
       [roomPath(code)]: null,
       [directoryPath(code)]: null
     });
   } else {
-    const countUpdated = await updatePlayerCount(code, -1);
-    if (!countUpdated.committed) {
-      throw new Error("N\u00e3o foi poss\u00edvel atualizar a quantidade de jogadores.");
-    }
-    const nextHost = players[user.uid]?.online === true
-      ? oldestOnlinePlayer(players, user.uid)
+    const nextHost = players[uid]?.online === true
+      ? oldestOnlinePlayer(players, uid)
       : null;
-    if (players[user.uid] && latestRoom?.host === user.uid && nextHost) {
-      await requireCurrentUser(user.uid);
+    if (players[uid] && latestRoom?.host === uid && nextHost) {
+      await requireCurrentUser(uid);
       await runTransaction(ref(db, `${roomPath(code)}/host`), (host) => {
-        if (host !== user.uid) return;
+        if (host !== uid) return;
         return nextHost[0];
       }, { applyLocally: false });
     }
-    await requireCurrentUser(user.uid);
-    await remove(playerRef);
-    if (countUpdated.count === 0) {
-      await requireCurrentUser(user.uid);
-      await update(ref(db), {
-        [roomPath(code)]: null,
-        [directoryPath(code)]: null
-      });
+    const countUpdated = await updatePlayerCount(code, -1);
+    if (!countUpdated.committed) {
+      throw new Error("Não foi possível atualizar a quantidade de jogadores.");
     }
+    await requireCurrentUser(uid);
+    await remove(playerRef);
   }
 
   activeRoomCode = null;

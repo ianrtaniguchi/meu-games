@@ -153,11 +153,11 @@ export function mountRoomUI(root, options = {}) {
 
   let activeCode = "";
 
-  function watchRoom(code) {
+  async function watchRoom(code) {
     if (unsubscribe) unsubscribe();
     activeCode = code;
     setMessage(COPY[language].waiting);
-    unsubscribe = onRoomChange((nextRoom, uid) => {
+    unsubscribe = await onRoomChange((nextRoom, uid) => {
       if (nextRoom && options.gameId && nextRoom.game !== options.gameId) {
         if (mismatchHandling) return;
         mismatchHandling = true;
@@ -201,7 +201,7 @@ export function mountRoomUI(root, options = {}) {
     setMessage(COPY[language].waiting);
     try {
       const code = await action();
-      watchRoom(code);
+      await watchRoom(code);
     } catch (error) {
       setMessage(error?.message || COPY[language].roomError, true);
     } finally {
