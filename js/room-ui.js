@@ -6,6 +6,13 @@ import {
   setRoomState,
   startGame
 } from "./rooms.js";
+import {
+  createEmailAccount,
+  requireUid,
+  signInWithEmail,
+  signOutAccount,
+  watchAuthState
+} from "./firebase.js";
 
 const COPY = {
   pt: {
@@ -27,7 +34,19 @@ const COPY = {
     waiting: "Aguardando jogadores...",
     copied: "Código copiado.",
     copyFailed: "Não foi possível copiar o código.",
-    roomError: "Não foi possível atualizar a sala."
+    roomError: "Não foi possível atualizar a sala.",
+    account: "Sua conta",
+    email: "E-mail",
+    password: "Senha",
+    signIn: "Entrar",
+    signUp: "Criar conta",
+    signOut: "Sair da conta",
+    accountRequired: "Entre ou crie uma conta para continuar. A ação será retomada após a autenticação.",
+    signedOut: "Entre ou crie uma conta com e-mail e senha para jogar em salas.",
+    signedIn: (user) => `Conectado como ${user.email || user.displayName || user.uid}.`,
+    authenticated: "Conta autenticada.",
+    authRequiredFields: "Informe seu e-mail e sua senha.",
+    authError: "Não foi possível autenticar a conta."
   },
   en: {
     title: "Play in a room",
@@ -48,13 +67,37 @@ const COPY = {
     waiting: "Waiting for players...",
     copied: "Code copied.",
     copyFailed: "Could not copy the code.",
-    roomError: "Could not update the room."
+    roomError: "Could not update the room.",
+    account: "Your account",
+    email: "Email",
+    password: "Password",
+    signIn: "Sign in",
+    signUp: "Create account",
+    signOut: "Sign out",
+    accountRequired: "Sign in or create an account to continue. This action will resume after authentication.",
+    signedOut: "Sign in or create an account with email and password to play in rooms.",
+    signedIn: (user) => `Signed in as ${user.email || user.displayName || user.uid}.`,
+    authenticated: "Account authenticated.",
+    authRequiredFields: "Enter your email and password.",
+    authError: "Could not authenticate the account."
   }
 };
 
 export function mountRoomUI(root, options = {}) {
   const elements = {
     title: root.querySelector("#room-title"),
+    accountTitle: root.querySelector("#room-account-title"),
+    accountStatus: root.querySelector("#room-account-status"),
+    accountForm: root.querySelector("#room-account-form"),
+    accountSignedIn: root.querySelector("#room-account-signed-in"),
+    emailLabel: root.querySelector("#room-email-label"),
+    email: root.querySelector("#room-email"),
+    passwordLabel: root.querySelector("#room-password-label"),
+    password: root.querySelector("#room-password"),
+    signIn: root.querySelector("#room-sign-in"),
+    signUp: root.querySelector("#room-sign-up"),
+    signOut: root.querySelector("#room-sign-out"),
+    accountMessage: root.querySelector("#room-account-message"),
     nameLabel: root.querySelector("#room-name-label"),
     name: root.querySelector("#room-player-name"),
     create: root.querySelector("#room-create"),
@@ -78,18 +121,57 @@ export function mountRoomUI(root, options = {}) {
   let selfUid = null;
   let unsubscribe = null;
   let busy = false;
+  let authBusy = false;
   let mismatchHandling = false;
   let roomWasFocused = false;
+  let pendingRoomAction = null;
+  let authenticatedUser = null;
 
   function setMessage(message, isError = false) {
     elements.message.textContent = message;
     elements.message.classList.toggle("is-error", isError);
   }
 
+  function setAuthMessage(message, isError = false) {
+    elements.accountMessage.textContent = message;
+    elements.accountMessage.classList.toggle("is-error", isError);
+  }
+
+  function updateAccount(user) {
+    authenticatedUser = user;
+    const signedIn = Boolean(user && !user.isAnonymous);
+    elements.accountForm.hidden = signedIn;
+    elements.accountSignedIn.hidden = !signedIn;
+    elements.accountStatus.textContent = signedIn
+      ? COPY[language].signedIn(user)
+      : COPY[language].signedOut;
+    resumePendingRoomAction();
+  }
+
+  async function resumePendingRoomAction() {
+    if (!pendingRoomAction || busy) return;
+    try {
+      await requireUid();
+    } catch {
+      return;
+    }
+    if (busy || !pendingRoomAction) return;
+    const action = pendingRoomAction;
+    pendingRoomAction = null;
+    await runRoomAction(action);
+  }
+
   function setLanguage(nextLanguage) {
     language = nextLanguage === "en" ? "en" : "pt";
     const copy = COPY[language];
+    updateAccount(authenticatedUser);
     elements.title.textContent = copy.title;
+    elements.accountTitle.textContent = copy.account;
+    elements.emailLabel.textContent = copy.email;
+    elements.passwordLabel.textContent = copy.password;
+    elements.signIn.textContent = copy.signIn;
+    elements.signUp.textContent = copy.signUp;
+    elements.signOut.textContent = copy.signOut;
     elements.nameLabel.textContent = copy.name;
     elements.name.placeholder = copy.namePlaceholder;
     elements.create.textContent = copy.create;
@@ -200,16 +282,80 @@ export function mountRoomUI(root, options = {}) {
     elements.join.disabled = true;
     setMessage(COPY[language].waiting);
     try {
+      await requireUid();
       const code = await action();
       await watchRoom(code);
     } catch (error) {
-      setMessage(error?.message || COPY[language].roomError, true);
+      if (error?.code === "AUTH_REQUIRED") {
+        pendingRoomAction = action;
+        setMessage(COPY[language].accountRequired, true);
+        elements.email.focus();
+      } else {
+        setMessage(error?.message || COPY[language].roomError, true);
+      }
     } finally {
       busy = false;
       elements.create.disabled = false;
       elements.join.disabled = false;
+      resumePendingRoomAction();
     }
   }
+
+  async function runAuthentication(operation) {
+    if (authBusy) return;
+    const email = elements.email.value.trim();
+    const password = elements.password.value;
+    if (!email || !password) {
+      setAuthMessage(COPY[language].authRequiredFields, true);
+      return;
+    }
+    authBusy = true;
+    elements.signIn.disabled = true;
+    elements.signUp.disabled = true;
+    setAuthMessage(COPY[language].waiting);
+    try {
+      await operation(email, password);
+      setAuthMessage(COPY[language].authenticated);
+    } catch (error) {
+      setAuthMessage(error?.message || COPY[language].authError, true);
+    } finally {
+      authBusy = false;
+      elements.signIn.disabled = false;
+      elements.signUp.disabled = false;
+    }
+  }
+
+  elements.signIn.addEventListener("click", () => {
+    runAuthentication(signInWithEmail);
+  });
+  elements.signUp.addEventListener("click", () => {
+    runAuthentication(createEmailAccount);
+  });
+  elements.signOut.addEventListener("click", async () => {
+    if (authBusy) return;
+    authBusy = true;
+    elements.signOut.disabled = true;
+    setAuthMessage(COPY[language].waiting);
+    try {
+      if (room) {
+        await leaveRoom();
+        if (unsubscribe) unsubscribe();
+        unsubscribe = null;
+        room = null;
+        selfUid = null;
+        activeCode = "";
+        roomWasFocused = false;
+        renderRoom();
+        if (typeof options.onExit === "function") options.onExit();
+      }
+      await signOutAccount();
+    } catch (error) {
+      setAuthMessage(error?.message || COPY[language].authError, true);
+    } finally {
+      authBusy = false;
+      elements.signOut.disabled = false;
+    }
+  });
 
   elements.create.addEventListener("click", () => {
     runRoomAction(() => createRoom(
@@ -287,6 +433,9 @@ export function mountRoomUI(root, options = {}) {
 
   setLanguage(options.language);
   renderRoom();
+  watchAuthState(updateAccount, (error) => {
+    setAuthMessage(error?.message || COPY[language].authError, true);
+  });
   elements.name.focus();
   return {
     setLanguage,

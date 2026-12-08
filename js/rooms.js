@@ -221,16 +221,8 @@ export async function joinRoom(code, playerName) {
     } catch (failure) {
       cleanupError = failure;
     }
-    if (error.code === "PERMISSION_DENIED" || error.code === "permission_denied") {
-      const cleanupMessage = cleanupError
-        ? ` (a limpeza também falhou: ${cleanupError.message})`
-        : "";
-      throw new Error(
-        `O Firebase negou a entrada na sala (permission_denied). Ela pode estar cheia ou fechada; confira também as regras publicadas. Detalhe: ${error.message}${cleanupMessage}`
-      );
-    }
     if (cleanupError) {
-      throw new Error(`${error.message} (a limpeza também falhou: ${cleanupError.message})`);
+      console.error("Não foi possível limpar o registro pendente do jogador:", cleanupError);
     }
     throw error;
   }
@@ -250,9 +242,7 @@ export async function joinRoom(code, playerName) {
       cleanupError = failure;
     }
     if (cleanupError) {
-      throw new Error(
-        `${error.message} (a limpeza também falhou: ${cleanupError.message})`
-      );
+      console.error("Não foi possível reverter a entrada do jogador:", cleanupError);
     }
     throw error;
   }
@@ -281,19 +271,6 @@ function oldestOnlinePlayer(players, excludedUid) {
       const timeDifference = Number(left[1].joinedAt) - Number(right[1].joinedAt);
       return timeDifference || left[0].localeCompare(right[0]);
     })[0];
-}
-
-async function electHostIfNeeded(code, room) {
-  const uid = await requireCurrentUser();
-  if (!room || !room.host || room.players?.[room.host]?.online === true) return;
-  const candidate = oldestOnlinePlayer(room.players, null);
-  if (!candidate || candidate[0] !== uid) return;
-
-  await runTransaction(ref(db, `${roomPath(code)}/host`), (currentHost) => {
-    if (room.players?.[currentHost]?.online === true) return;
-    if (room.players?.[candidate[0]]?.online !== true) return;
-    return candidate[0];
-  }, { applyLocally: false });
 }
 
 export async function onRoomChange(callback, onError) {
@@ -336,7 +313,6 @@ export async function onRoomChange(callback, onError) {
     ) return;
     latestRoom = room;
     callback({ ...room, state: { ...room.state } }, uid);
-    electHostIfNeeded(code, room).catch(reportError);
   }
 
   const unsubscribers = fields.map((field) => onValue(

@@ -48,6 +48,28 @@
     </section>
     <section class="room-lobby" id="room-lobby" aria-labelledby="room-title" hidden>
       <h2 id="room-title">Jogar em sala</h2>
+      <section class="room-account" id="room-account" aria-labelledby="room-account-title">
+        <h3 id="room-account-title">Sua conta</h3>
+        <p class="room-account-status" id="room-account-status" aria-live="polite">Carregando conta...</p>
+        <div class="room-account-form" id="room-account-form">
+          <label class="room-field">
+            <span id="room-email-label">E-mail</span>
+            <input id="room-email" type="email" autocomplete="email" required>
+          </label>
+          <label class="room-field">
+            <span id="room-password-label">Senha</span>
+            <input id="room-password" type="password" minlength="6" autocomplete="current-password" required>
+          </label>
+          <div class="room-account-actions">
+            <button class="room-button room-button-primary" id="room-sign-in" type="button">Entrar</button>
+            <button class="room-button room-button-secondary" id="room-sign-up" type="button">Criar conta</button>
+          </div>
+        </div>
+        <div class="room-account-signed-in" id="room-account-signed-in" hidden>
+          <button class="room-button room-button-secondary" id="room-sign-out" type="button">Sair da conta</button>
+        </div>
+        <p class="room-account-message" id="room-account-message" role="status" aria-live="polite"></p>
+      </section>
       <div class="room-forms" id="room-forms">
         <label class="room-field">
           <span id="room-name-label">Seu nome</span>
