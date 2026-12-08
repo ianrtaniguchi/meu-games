@@ -151,8 +151,10 @@
   }
 
   function setOptionState(button, card, mark, feedback, option) {
-    const hasVoted = mode === "room" ? roomChoice() !== undefined : selected !== null;
     const choice = mode === "room" ? roomChoice() : selected;
+    const hasVoted = mode === "room"
+      ? choice !== undefined && choice !== null
+      : selected !== null;
     const isSelected = choice === option;
     button.setAttribute("aria-pressed", String(isSelected));
     button.disabled = mode === "room"
