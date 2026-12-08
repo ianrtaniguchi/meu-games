@@ -83,6 +83,19 @@ const COPY = {
   }
 };
 
+function joinStageError(stage, error) {
+  const message = error && typeof error.message === "string"
+    ? error.message
+    : String(error);
+  if (message.startsWith(`[join:${stage}]`)) return error;
+  const wrapped = new Error(`[join:${stage}] ${message}`);
+  if (error && typeof error === "object" && error.code) {
+    wrapped.code = error.code;
+  }
+  wrapped.cause = error;
+  return wrapped;
+}
+
 export function mountRoomUI(root, options = {}) {
   const elements = {
     title: root.querySelector("#room-title"),
@@ -156,9 +169,9 @@ export function mountRoomUI(root, options = {}) {
       return;
     }
     if (busy || !pendingRoomAction) return;
-    const action = pendingRoomAction;
+    const { action, isJoin } = pendingRoomAction;
     pendingRoomAction = null;
-    await runRoomAction(action);
+    await runRoomAction(action, isJoin);
   }
 
   function setLanguage(nextLanguage) {
@@ -235,47 +248,52 @@ export function mountRoomUI(root, options = {}) {
 
   let activeCode = "";
 
-  async function watchRoom(code) {
+  async function watchRoom(code, isJoin = false) {
     if (unsubscribe) unsubscribe();
     activeCode = code;
     setMessage(COPY[language].waiting);
-    unsubscribe = await onRoomChange((nextRoom, uid) => {
-      if (nextRoom && options.gameId && nextRoom.game !== options.gameId) {
-        if (mismatchHandling) return;
-        mismatchHandling = true;
-        setMessage("Este código pertence a outro jogo.", true);
-        leaveRoom().then(() => {
-          if (unsubscribe) unsubscribe();
-          unsubscribe = null;
-          room = null;
-          selfUid = null;
-          activeCode = "";
-          mismatchHandling = false;
-          roomWasFocused = false;
-          renderRoom();
-        }).catch((error) => {
-          mismatchHandling = false;
-          setMessage(error?.message || COPY[language].roomError, true);
-        });
-        return;
-      }
-      room = nextRoom;
-      selfUid = uid;
-      renderRoom();
-      if (typeof options.onChange === "function") options.onChange(room, selfUid);
-      if (room && !roomWasFocused) {
-        roomWasFocused = true;
-        if (room.status === "lobby") {
-          (selfUid === room.host ? elements.start : elements.copy).focus();
+    try {
+      unsubscribe = await onRoomChange((nextRoom, uid) => {
+        if (nextRoom && options.gameId && nextRoom.game !== options.gameId) {
+          if (mismatchHandling) return;
+          mismatchHandling = true;
+          setMessage("Este código pertence a outro jogo.", true);
+          leaveRoom().then(() => {
+            if (unsubscribe) unsubscribe();
+            unsubscribe = null;
+            room = null;
+            selfUid = null;
+            activeCode = "";
+            mismatchHandling = false;
+            roomWasFocused = false;
+            renderRoom();
+          }).catch((error) => {
+            mismatchHandling = false;
+            setMessage(error?.message || COPY[language].roomError, true);
+          });
+          return;
         }
-      }
-      if (room) setMessage("");
-    }, (error) => {
-      setMessage(error?.message || COPY[language].roomError, true);
-    });
+        room = nextRoom;
+        selfUid = uid;
+        renderRoom();
+        if (typeof options.onChange === "function") options.onChange(room, selfUid);
+        if (room && !roomWasFocused) {
+          roomWasFocused = true;
+          if (room.status === "lobby") {
+            (selfUid === room.host ? elements.start : elements.copy).focus();
+          }
+        }
+        if (room) setMessage("");
+      }, (error) => {
+        const reportedError = isJoin ? joinStageError("watch", error) : error;
+        setMessage(reportedError?.message || COPY[language].roomError, true);
+      });
+    } catch (error) {
+      throw isJoin ? joinStageError("watch", error) : error;
+    }
   }
 
-  async function runRoomAction(action) {
+  async function runRoomAction(action, isJoin = false) {
     if (busy) return;
     busy = true;
     elements.create.disabled = true;
@@ -284,11 +302,14 @@ export function mountRoomUI(root, options = {}) {
     try {
       await requireUid();
       const code = await action();
-      await watchRoom(code);
+      await watchRoom(code, isJoin);
     } catch (error) {
       if (error?.code === "AUTH_REQUIRED") {
-        pendingRoomAction = action;
-        setMessage(COPY[language].accountRequired, true);
+        pendingRoomAction = { action, isJoin };
+        const message = isJoin
+          ? `[join:auth] ${COPY[language].accountRequired}`
+          : COPY[language].accountRequired;
+        setMessage(message, true);
         elements.email.focus();
       } else {
         setMessage(error?.message || COPY[language].roomError, true);
@@ -365,7 +386,7 @@ export function mountRoomUI(root, options = {}) {
     ));
   });
   elements.join.addEventListener("click", () => {
-    runRoomAction(() => joinRoom(elements.codeInput.value, elements.name.value));
+    runRoomAction(() => joinRoom(elements.codeInput.value, elements.name.value), true);
   });
   elements.codeInput.addEventListener("input", () => {
     elements.codeInput.value = elements.codeInput.value

@@ -68,19 +68,33 @@ async function requireCurrentUser(expectedUid) {
   return uid;
 }
 
+function joinStageError(stage, error) {
+  const message = error && typeof error.message === "string"
+    ? error.message
+    : String(error);
+  if (message.startsWith(`[join:${stage}]`)) return error;
+  const wrapped = new Error(`[join:${stage}] ${message}`);
+  if (error && typeof error === "object" && error.code) {
+    wrapped.code = error.code;
+  }
+  wrapped.cause = error;
+  return wrapped;
+}
+
+async function runJoinStage(stage, operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    throw joinStageError(stage, error);
+  }
+}
+
 async function updatePlayerCount(code, direction, maximum) {
   const uid = await requireCurrentUser();
   const countRef = ref(db, `${roomPath(code)}/playerCount`);
   await requireCurrentUser(uid);
   const transaction = await runTransaction(countRef, (currentCount) => {
-    if (
-      !Number.isInteger(currentCount) ||
-      currentCount < 1 ||
-      currentCount > maximum
-    ) {
-      if (direction > 0) return 2;
-      return;
-    }
+    if (!Number.isInteger(currentCount) || currentCount < 1 || currentCount > maximum) return;
     if (direction > 0 && currentCount >= maximum) return;
     if (direction < 0 && currentCount <= 0) return;
     return currentCount + direction;
@@ -187,60 +201,66 @@ export async function createRoom(gameId, playerName, options = {}) {
 export async function joinRoom(code, playerName) {
   const normalized = validateCode(code);
   const name = validateName(playerName);
-  const uid = await requireUid();
+  const uid = await runJoinStage("auth", () => requireUid());
   const directoryRef = ref(db, directoryPath(normalized));
-  await requireCurrentUser(uid);
-  const directorySnapshot = await get(directoryRef);
+  await runJoinStage("auth", () => requireCurrentUser(uid));
+  const directorySnapshot = await runJoinStage(
+    "directory",
+    () => get(directoryRef)
+  );
   const directory = directorySnapshot.val();
 
   if (!directory) {
-    throw new Error("Sala inexistente.");
+    throw new Error("[join:directory] Sala inexistente.");
   }
   if (directory.status === "creating") {
-    throw new Error("A sala ainda está sendo criada. Tente novamente em instantes.");
+    throw new Error("[join:directory] A sala ainda está sendo criada. Tente novamente em instantes.");
   }
   if (directory.status !== "lobby") {
-    throw new Error("A sala já foi iniciada.");
+    throw new Error("[join:directory] A sala já foi iniciada.");
+  }
+  const maximum = Number(directory.maxPlayers);
+  if (!Number.isInteger(maximum) || maximum < 2 || maximum > 16) {
+    throw new Error("[join:directory] A configuração de vagas da sala é inválida.");
   }
 
   const playerRef = ref(db, `${roomPath(normalized)}/players/${uid}`);
   const joinedAt = Date.now();
-  const player = { name, joinedAt, online: true };
+  const player = { name, joinedAt, online: false };
   try {
-    await requireCurrentUser(uid);
-    await onDisconnect(playerRef).set({ name, joinedAt, online: false });
-    await requireCurrentUser(uid);
-    await set(playerRef, player);
+    await runJoinStage("auth", () => requireCurrentUser(uid));
+    await runJoinStage(
+      "ondisconnect",
+      () => onDisconnect(playerRef).set(player)
+    );
+    await runJoinStage("auth", () => requireCurrentUser(uid));
+    await runJoinStage("player", () => set(playerRef, player));
+    await runJoinStage("auth", () => requireCurrentUser(uid));
+    await runJoinStage(
+      "presence",
+      () => update(playerRef, { online: true })
+    );
   } catch (error) {
-    let cleanupError;
     try {
-      await requireCurrentUser(uid);
-      await onDisconnect(playerRef).cancel();
-    } catch (failure) {
-      cleanupError = failure;
-    }
-    if (cleanupError) {
-      console.error("Não foi possível limpar o registro pendente do jogador:", cleanupError);
+      await rollbackNewPlayer(uid, playerRef);
+    } catch (cleanupError) {
+      console.error(`${error.message} (falha na limpeza da entrada):`, cleanupError);
     }
     throw error;
   }
 
   let countUpdated;
   try {
-    countUpdated = await updatePlayerCount(
-      normalized,
-      1,
-      Number(directory.maxPlayers)
+    await runJoinStage("auth", () => requireCurrentUser(uid));
+    countUpdated = await runJoinStage(
+      "count",
+      () => updatePlayerCount(normalized, 1, maximum)
     );
   } catch (error) {
-    let cleanupError;
     try {
       await rollbackNewPlayer(uid, playerRef);
-    } catch (failure) {
-      cleanupError = failure;
-    }
-    if (cleanupError) {
-      console.error("Não foi possível reverter a entrada do jogador:", cleanupError);
+    } catch (cleanupError) {
+      console.error(`${error.message} (falha na limpeza da entrada):`, cleanupError);
     }
     throw error;
   }
@@ -248,14 +268,12 @@ export async function joinRoom(code, playerName) {
     try {
       await rollbackNewPlayer(uid, playerRef);
     } catch (cleanupError) {
-      throw new Error(
-        `Não foi possível reservar uma vaga (${countUpdated.count}); a limpeza também falhou: ${cleanupError.message}`
-      );
+      console.error("[join:count] Falha na limpeza após a transação não confirmar:", cleanupError);
     }
-    if (countUpdated.count >= Number(directory.maxPlayers)) {
-      throw new Error("A sala está cheia.");
+    if (countUpdated.count >= maximum) {
+      throw new Error("[join:count] A sala está cheia.");
     }
-    throw new Error("Não foi possível atualizar a quantidade de jogadores.");
+    throw new Error("[join:count] A transação não confirmou a atualização do contador.");
   }
 
   activeRoomCode = normalized;
