@@ -518,6 +518,10 @@ p {
   justify-self: end;
 }
 
+.wyr-page button {
+  touch-action: manipulation;
+}
+
 .language-toggle {
   min-height: 40px;
   padding: 4px;
@@ -609,10 +613,12 @@ p {
   transition: transform 160ms ease, filter 160ms ease, border-color 160ms ease;
 }
 
-.wyr-mode-button:hover:not(:disabled),
-.room-button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .wyr-mode-button:hover:not(:disabled),
+  .room-button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+  }
 }
 
 .wyr-mode-button-secondary,
@@ -935,23 +941,28 @@ p {
   text-align: left;
   font: inherit;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 150ms ease, background 150ms ease;
 }
 
-.wyr-option:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
+@media (hover: hover) and (pointer: fine) {
+  .wyr-option:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
 
-.wyr-option-card-a .wyr-option:hover:not(:disabled) {
-  background: rgb(173 148 255 / 8%);
-}
+  .wyr-option-card-a .wyr-option:hover:not(:disabled) {
+    background: rgb(173 148 255 / 8%);
+  }
 
-.wyr-option-card-b .wyr-option:hover:not(:disabled) {
-  background: rgb(255 151 176 / 8%);
-}
+  .wyr-option-card-b .wyr-option:hover:not(:disabled) {
+    background: rgb(255 151 176 / 8%);
+  }
 
-.wyr-option:active:not(:disabled) {
-  transform: scale(0.985);
+  .wyr-option:active:not(:disabled) {
+    transform: scale(0.985);
+  }
 }
 
 .wyr-option:disabled {
@@ -1060,17 +1071,20 @@ p {
   font-size: 1rem;
   font-weight: 850;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
 }
 
-.wyr-next:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-  box-shadow: 0 12px 28px rgb(124 95 212 / 34%);
-}
+@media (hover: hover) and (pointer: fine) {
+  .wyr-next:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+    box-shadow: 0 12px 28px rgb(124 95 212 / 34%);
+  }
 
-.wyr-next:active {
-  transform: scale(0.985);
+  .wyr-next:active {
+    transform: scale(0.985);
+  }
 }
 
 .wyr-instructions {
