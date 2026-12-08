@@ -88,6 +88,7 @@ async function setPresence(code, uid) {
   await requireCurrentUser(uid);
   const playerRef = ref(db, `${roomPath(code)}/players/${uid}`);
   await onDisconnect(playerRef).update({ online: false });
+  await requireCurrentUser(uid);
   await update(playerRef, { online: true });
 }
 
@@ -184,13 +185,15 @@ export async function joinRoom(code, playerName) {
   const name = validateName(playerName);
   const user = await requireUser();
   const directoryRef = ref(db, directoryPath(normalized));
+  await requireCurrentUser(user.uid);
   const directorySnapshot = await get(directoryRef);
   const directory = directorySnapshot.val();
+  const isExpired = (room) =>
+    Date.now() - Number(room?.createdAt) >= LOBBY_MAX_AGE_MS;
 
   if (
     !directory ||
-    (directory.status === "lobby" &&
-      Date.now() - Number(directory.createdAt) > LOBBY_MAX_AGE_MS)
+    (directory.status === "lobby" && isExpired(directory))
   ) {
     throw new Error("Sala inexistente.");
   }
@@ -198,10 +201,10 @@ export async function joinRoom(code, playerName) {
     throw new Error("A sala já foi iniciada.");
   }
 
-  await requireCurrentUser(user.uid);
   const playerRef = ref(db, `${roomPath(normalized)}/players/${user.uid}`);
   let existingPlayer = null;
   try {
+    await requireCurrentUser(user.uid);
     existingPlayer = (await get(playerRef)).val();
   } catch (error) {
     if (error.code !== "PERMISSION_DENIED" && error.code !== "permission_denied") {
@@ -211,19 +214,31 @@ export async function joinRoom(code, playerName) {
 
   try {
     await requireCurrentUser(user.uid);
+    // The playerCount rule requires this player's record to exist first.
     await set(playerRef, {
       name,
       joinedAt: Date.now(),
       online: false
     });
   } catch (error) {
-    const latestDirectory = (await get(directoryRef)).val();
-    if (!latestDirectory) throw new Error("Sala inexistente.");
-    if (latestDirectory.status !== "lobby") {
-      throw new Error("A sala já foi iniciada.");
-    }
     if (error.code === "PERMISSION_DENIED" || error.code === "permission_denied") {
-      throw new Error("A sala está cheia.");
+      let latestDirectory;
+      try {
+        await requireCurrentUser(user.uid);
+        latestDirectory = (await get(directoryRef)).val();
+      } catch (stateError) {
+        console.error(
+          "Não foi possível verificar o estado da sala após a falha de entrada:",
+          stateError
+        );
+        throw error;
+      }
+      if (!latestDirectory || isExpired(latestDirectory)) {
+        throw new Error("Sala inexistente.");
+      }
+      if (latestDirectory.status !== "lobby") {
+        throw new Error("A sala já foi iniciada.");
+      }
     }
     throw error;
   }
@@ -248,14 +263,19 @@ export async function joinRoom(code, playerName) {
     } catch (error) {
       await requireCurrentUser(user.uid);
       await onDisconnect(playerRef).cancel();
+      await requireCurrentUser(user.uid);
       await remove(playerRef);
       throw error;
     }
     if (!countUpdated.committed) {
       await requireCurrentUser(user.uid);
       await onDisconnect(playerRef).cancel();
+      await requireCurrentUser(user.uid);
       await remove(playerRef);
-      throw new Error("A sala est\u00e1 cheia.");
+      if (countUpdated.count >= Number(directory.maxPlayers)) {
+        throw new Error("A sala está cheia.");
+      }
+      throw new Error("Não foi possível atualizar a quantidade de jogadores.");
     }
   }
 

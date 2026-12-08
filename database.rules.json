@@ -43,13 +43,13 @@
         "players": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && (data.exists() || (root.child('rooms').child($code).child('status').val() === 'lobby' && root.child('rooms').child($code).child('createdAt').val() > now - 7200000 && root.child('rooms').child($code).child('playerCount').val() < root.child('rooms').child($code).child('maxPlayers').val()))",
+            ".write": "auth != null && auth.uid === $uid && (data.exists() || (root.child('rooms').child($code).child('status').val() === 'lobby' && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 7200000 && root.child('rooms').child($code).child('playerCount').isNumber() && root.child('rooms').child($code).child('maxPlayers').isNumber() && root.child('rooms').child($code).child('playerCount').val() < root.child('rooms').child($code).child('maxPlayers').val()))",
             ".validate": "newData.hasChildren(['name', 'joinedAt', 'online']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 16 && newData.child('joinedAt').isNumber() && newData.child('online').isBoolean()"
           }
         },
         "playerCount": {
           ".read": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
-          ".write": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists() && data.isNumber() && newData.isNumber() && ((newData.val() === data.val() + 1 && data.val() < root.child('rooms').child($code).child('maxPlayers').val() && root.child('rooms').child($code).child('status').val() === 'lobby') || (newData.val() === data.val() - 1 && data.val() > 0))",
+          ".write": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists() && data.isNumber() && newData.isNumber() && ((newData.val() === data.val() + 1 && root.child('rooms').child($code).child('maxPlayers').isNumber() && data.val() < root.child('rooms').child($code).child('maxPlayers').val() && root.child('rooms').child($code).child('status').val() === 'lobby' && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 7200000) || (newData.val() === data.val() - 1 && data.val() > 0))",
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('maxPlayers').val()"
         },
         "state": {
