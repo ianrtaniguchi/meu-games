@@ -1,6 +1,5 @@
 import { initializeApp } from "firebase/app";
 
-HEAD
 // Your web app's Firebase configuration
 export const firebaseConfig = {
   apiKey: "AIzaSyDVzYMz-x66NKJOGFozgssBcEIJMmTcGyE",
