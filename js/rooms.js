@@ -13,7 +13,6 @@ import { db, requireUid } from "./firebase.js";
 const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
 const MAX_CREATE_ATTEMPTS = 100;
-const LOBBY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 // roomDirectory publishes only the metadata needed to validate a join request.
 let activeRoomCode = null;
@@ -74,7 +73,14 @@ async function updatePlayerCount(code, direction, maximum) {
   const countRef = ref(db, `${roomPath(code)}/playerCount`);
   await requireCurrentUser(uid);
   const transaction = await runTransaction(countRef, (currentCount) => {
-    if (!Number.isInteger(currentCount)) return;
+    if (
+      !Number.isInteger(currentCount) ||
+      currentCount < 1 ||
+      currentCount > maximum
+    ) {
+      if (direction > 0) return 2;
+      return;
+    }
     if (direction > 0 && currentCount >= maximum) return;
     if (direction < 0 && currentCount <= 0) return;
     return currentCount + direction;
@@ -186,13 +192,8 @@ export async function joinRoom(code, playerName) {
   await requireCurrentUser(uid);
   const directorySnapshot = await get(directoryRef);
   const directory = directorySnapshot.val();
-  const isExpired = (room) =>
-    Date.now() - Number(room?.createdAt) >= LOBBY_MAX_AGE_MS;
 
-  if (
-    !directory ||
-    (directory.status === "lobby" && isExpired(directory))
-  ) {
+  if (!directory) {
     throw new Error("Sala inexistente.");
   }
   if (directory.status === "creating") {
@@ -203,8 +204,6 @@ export async function joinRoom(code, playerName) {
   }
 
   const playerRef = ref(db, `${roomPath(normalized)}/players/${uid}`);
-  await requireCurrentUser(uid);
-  const existingPlayer = (await get(playerRef)).exists();
   try {
     await requireCurrentUser(uid);
     await onDisconnect(playerRef).update({ online: false });
@@ -236,41 +235,39 @@ export async function joinRoom(code, playerName) {
     throw error;
   }
 
-  if (!existingPlayer) {
-    let countUpdated;
+  let countUpdated;
+  try {
+    countUpdated = await updatePlayerCount(
+      normalized,
+      1,
+      Number(directory.maxPlayers)
+    );
+  } catch (error) {
+    let cleanupError;
     try {
-      countUpdated = await updatePlayerCount(
-        normalized,
-        1,
-        Number(directory.maxPlayers)
+      await rollbackNewPlayer(uid, playerRef);
+    } catch (failure) {
+      cleanupError = failure;
+    }
+    if (cleanupError) {
+      throw new Error(
+        `${error.message} (a limpeza também falhou: ${cleanupError.message})`
       );
-    } catch (error) {
-      let cleanupError;
-      try {
-        await rollbackNewPlayer(uid, playerRef);
-      } catch (failure) {
-        cleanupError = failure;
-      }
-      if (cleanupError) {
-        throw new Error(
-          `${error.message} (a limpeza também falhou: ${cleanupError.message})`
-        );
-      }
-      throw error;
     }
-    if (!countUpdated.committed) {
-      try {
-        await rollbackNewPlayer(uid, playerRef);
-      } catch (cleanupError) {
-        throw new Error(
-          `Não foi possível reservar uma vaga (${countUpdated.count}); a limpeza também falhou: ${cleanupError.message}`
-        );
-      }
-      if (countUpdated.count >= Number(directory.maxPlayers)) {
-        throw new Error("A sala está cheia.");
-      }
-      throw new Error("Não foi possível atualizar a quantidade de jogadores.");
+    throw error;
+  }
+  if (!countUpdated.committed) {
+    try {
+      await rollbackNewPlayer(uid, playerRef);
+    } catch (cleanupError) {
+      throw new Error(
+        `Não foi possível reservar uma vaga (${countUpdated.count}); a limpeza também falhou: ${cleanupError.message}`
+      );
     }
+    if (countUpdated.count >= Number(directory.maxPlayers)) {
+      throw new Error("A sala está cheia.");
+    }
+    throw new Error("Não foi possível atualizar a quantidade de jogadores.");
   }
 
   activeRoomCode = normalized;
