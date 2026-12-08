@@ -90,10 +90,22 @@ async function runJoinStage(stage, operation) {
 }
 
 async function updatePlayerCount(code, direction, maximum) {
+  if (!Number.isInteger(maximum) || maximum < 2 || maximum > 16) {
+    throw new Error("A configuração de vagas da sala é inválida.");
+  }
+  if (direction !== 1 && direction !== -1) {
+    throw new Error("A direção da atualização do contador é inválida.");
+  }
+
   const uid = await requireCurrentUser();
   const countRef = ref(db, `${roomPath(code)}/playerCount`);
   await requireCurrentUser(uid);
+  let observedCount = null;
   const transaction = await runTransaction(countRef, (currentCount) => {
+    observedCount = currentCount;
+    if (currentCount === null || currentCount === undefined) {
+      return direction > 0 ? 2 : 0;
+    }
     if (!Number.isInteger(currentCount) || currentCount < 1 || currentCount > maximum) return;
     if (direction > 0 && currentCount >= maximum) return;
     if (direction < 0 && currentCount <= 0) return;
@@ -101,7 +113,8 @@ async function updatePlayerCount(code, direction, maximum) {
   }, { applyLocally: false });
   return {
     committed: transaction.committed,
-    count: transaction.snapshot.val()
+    count: transaction.snapshot.val(),
+    currentCount: observedCount
   };
 }
 
@@ -219,7 +232,7 @@ export async function joinRoom(code, playerName) {
   if (directory.status !== "lobby") {
     throw new Error("[join:directory] A sala já foi iniciada.");
   }
-  const maximum = Number(directory.maxPlayers);
+  const maximum = directory.maxPlayers;
   if (!Number.isInteger(maximum) || maximum < 2 || maximum > 16) {
     throw new Error("[join:directory] A configuração de vagas da sala é inválida.");
   }
@@ -265,15 +278,18 @@ export async function joinRoom(code, playerName) {
     throw error;
   }
   if (!countUpdated.committed) {
+    const diagnostics =
+      `currentCount=${String(countUpdated.currentCount)}, ` +
+      `snapshotCount=${String(countUpdated.count)}, maximum=${maximum}`;
     try {
       await rollbackNewPlayer(uid, playerRef);
     } catch (cleanupError) {
       console.error("[join:count] Falha na limpeza após a transação não confirmar:", cleanupError);
     }
-    if (countUpdated.count >= maximum) {
-      throw new Error("[join:count] A sala está cheia.");
+    if (countUpdated.currentCount >= maximum || countUpdated.count >= maximum) {
+      throw new Error(`[join:count] A sala está cheia (${diagnostics}).`);
     }
-    throw new Error("[join:count] A transação não confirmou a atualização do contador.");
+    throw new Error(`[join:count] A transação não confirmou a atualização do contador (${diagnostics}).`);
   }
 
   activeRoomCode = normalized;
