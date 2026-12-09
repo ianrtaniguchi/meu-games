@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 export const firebaseConfig = {
-  apiKey: "AIzaSyDVzYMz-x66NKJOGFozgssBcEIJMmTcGyE",
+  apiKey: "AIzaSyB1V9asrrIcheljBO6PRgEHK_jHoTof_Eg",
   authDomain: "meu-games.firebaseapp.com",
   databaseURL: "https://meu-games-default-rtdb.firebaseio.com",
   projectId: "meu-games",
